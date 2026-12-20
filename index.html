@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mouth Synth — Local DSP Synthesizer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="console">
+      <header class="header">
+        <div class="brand">
+          <h1 class="title">Mouth Synth</h1>
+          <p class="subtitle">Local DSP sound-effect synthesizer</p>
+        </div>
+        <div class="phase-badge" id="phase-badge" data-phase="idle">IDLE</div>
+      </header>
+
+      <div class="error-banner" id="error-banner" hidden role="alert">
+        <span class="error-text" id="error-text"></span>
+        <button type="button" class="btn-dismiss" id="error-dismiss" aria-label="Dismiss error">
+          Dismiss
+        </button>
+      </div>
+
+      <section class="panel source-panel" aria-label="Transport and Source">
+        <div class="source-row">
+          <div class="record-group">
+            <button type="button" class="btn btn-record" id="btn-record">
+              <span class="rec-dot" aria-hidden="true"></span>
+              <span id="btn-record-label">Record</span>
+              <kbd class="kbd">R</kbd>
+            </button>
+            <div class="meter-block" aria-label="Input level">
+              <div class="meter-track">
+                <div class="meter-fill" id="level-fill"></div>
+              </div>
+              <span class="rec-timer" id="rec-timer">0.0s</span>
+            </div>
+            <label class="btn btn-upload" for="file-upload">
+              <span>Upload Audio</span>
+              <input
+                type="file"
+                id="file-upload"
+                accept=".wav,.mp3,.ogg,.m4a,.webm"
+                hidden
+              />
+            </label>
+          </div>
+
+          <div class="samples-group">
+            <span class="group-label">Samples</span>
+            <div class="samples-list" id="samples-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel canvas-panel" aria-label="Analysis and Waveform Visualizer">
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="analysis-canvas"></canvas>
+        </div>
+      </section>
+
+      <section class="panel patches-panel" aria-label="Synth Patches">
+        <div class="section-head">
+          <span class="group-label">Synth Patches</span>
+          <span class="source-label" id="active-source-label">Source: —</span>
+        </div>
+        <div class="patches-grid" id="patches-grid"></div>
+      </section>
+
+      <section class="panel shaping-panel" aria-label="Shaping Controls">
+        <div class="sliders-grid">
+          <div class="slider-control">
+            <div class="slider-head">
+              <label for="slider-pitch">Pitch Shift</label>
+              <output class="slider-value" id="val-pitch" for="slider-pitch">+0 st</output>
+            </div>
+            <input
+              type="range"
+              id="slider-pitch"
+              min="-12"
+              max="12"
+              step="1"
+              value="0"
+            />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-head">
+              <label for="slider-tail">Tail</label>
+              <output class="slider-value" id="val-tail" for="slider-tail">250 ms</output>
+            </div>
+            <input
+              type="range"
+              id="slider-tail"
+              min="20"
+              max="750"
+              step="10"
+              value="250"
+            />
+          </div>
+
+          <div class="slider-control">
+            <div class="slider-head">
+              <label for="slider-gate">Gate</label>
+              <output class="slider-value" id="val-gate" for="slider-gate">4%</output>
+            </div>
+            <input
+              type="range"
+              id="slider-gate"
+              min="0"
+              max="25"
+              step="1"
+              value="4"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="panel export-panel" aria-label="Playback and Export">
+        <div class="playback-group">
+          <button type="button" class="btn btn-primary" id="btn-play-synth">
+            <span>Play Synth</span>
+            <kbd class="kbd">Space</kbd>
+          </button>
+          <button type="button" class="btn" id="btn-play-orig">Play Original</button>
+          <button type="button" class="btn" id="btn-stop">Stop</button>
+        </div>
+
+        <div class="export-group">
+          <div class="export-meta" id="export-meta">—</div>
+          <button type="button" class="btn btn-export" id="btn-download" disabled>
+            Download WAV
+          </button>
+        </div>
+      </section>
+
+      <footer class="panel telemetry-strip" aria-label="DSP Telemetry">
+        <div class="metric">
+          <span class="metric-label">Duration</span>
+          <span class="metric-value" id="tel-duration">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Frames</span>
+          <span class="metric-value" id="tel-frames">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Hop</span>
+          <span class="metric-value" id="tel-hop">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Render</span>
+          <span class="metric-value" id="tel-render">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Pitch Range</span>
+          <span class="metric-value" id="tel-pitch">—</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Mean Noise</span>
+          <span class="metric-value" id="tel-noise">—</span>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
