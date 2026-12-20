@@ -6,6 +6,18 @@ import { startMicRecording, decodeAudioFile } from './recorder.js';
 import { INITIAL_STATE, reduceState } from './state.js';
 import { drawAnalysisCanvas } from './visualizer.js';
 
+const VU_SEGMENTS = 16;
+const KNOB_SWEEP_DEG = 270;
+const KNOB_MIN_DEG = -135;
+
+const PATCH_ICONS = {
+  wood: '<svg class="patch-icon" viewBox="0 0 28 28" aria-hidden="true"><ellipse cx="14" cy="14" rx="10" ry="8"/><ellipse cx="14" cy="14" rx="6" ry="4.5"/><ellipse cx="14" cy="14" rx="2.2" ry="1.6"/></svg>',
+  metal: '<svg class="patch-icon" viewBox="0 0 28 28" aria-hidden="true"><polygon points="14,3 23,8.5 23,19.5 14,25 5,19.5 5,8.5"/><line x1="14" y1="3" x2="14" y2="25"/><line x1="5" y1="8.5" x2="23" y2="19.5"/></svg>',
+  glass: '<svg class="patch-icon" viewBox="0 0 28 28" aria-hidden="true"><polygon points="14,3 24,14 14,25 4,14"/><line x1="14" y1="3" x2="14" y2="25"/><line x1="4" y1="14" x2="24" y2="14"/></svg>',
+  retro: '<svg class="patch-icon" viewBox="0 0 28 28" aria-hidden="true"><polyline points="3,19 3,9 9,9 9,19 15,19 15,9 21,9 21,19 25,19"/></svg>',
+  wind: '<svg class="patch-icon" viewBox="0 0 28 28" aria-hidden="true"><path d="M3 10h14a3 3 0 1 0-3-3"/><path d="M3 15h19a3 3 0 1 1-3 3"/><path d="M5 20h9"/></svg>',
+};
+
 const el = {
   phaseBadge: document.getElementById('phase-badge'),
   errorBanner: document.getElementById('error-banner'),
@@ -13,6 +25,7 @@ const el = {
   errorDismiss: document.getElementById('error-dismiss'),
   btnRecord: document.getElementById('btn-record'),
   btnRecordLabel: document.getElementById('btn-record-label'),
+  vuLeds: document.getElementById('vu-leds'),
   levelFill: document.getElementById('level-fill'),
   recTimer: document.getElementById('rec-timer'),
   fileUpload: document.getElementById('file-upload'),
@@ -47,13 +60,17 @@ let micSession = null;
 
 let playCtx = null;
 let playSource = null;
+let playBuffer = null;
 let playRafId = 0;
 let playStartedAt = 0;
 let playDurationSec = 0;
 let currentPlayheadSec = -1;
+let recordingLevel = 0;
 
 const sampleButtons = new Map();
 const patchButtons = new Map();
+const vuSegments = [];
+const knobControllers = [];
 
 function formatPitchShift(st) {
   const n = Math.round(st);
@@ -64,8 +81,143 @@ function getActiveAccent() {
   try {
     return getPatchById(state.activePatchId).accent;
   } catch {
-    return '#d98c4a';
+    return '#e08a42';
   }
+}
+
+function setVuLevel(norm) {
+  const clamped = Math.max(0, Math.min(1, norm));
+  if (el.levelFill) {
+    el.levelFill.style.width = `${Math.round(clamped * 100)}%`;
+  }
+  const litCount = Math.round(clamped * VU_SEGMENTS);
+  for (let i = 0; i < vuSegments.length; i += 1) {
+    vuSegments[i].classList.toggle('is-lit', i < litCount);
+  }
+}
+
+function sampleBufferRms(buffer, timeSec) {
+  if (!buffer || typeof buffer.getChannelData !== 'function') return 0;
+  const data = buffer.getChannelData(0);
+  const sr = buffer.sampleRate;
+  const center = Math.floor(timeSec * sr);
+  const win = 512;
+  const start = Math.max(0, center - win);
+  const end = Math.min(data.length, center + win);
+  if (end <= start) return 0;
+  let sum = 0;
+  for (let i = start; i < end; i += 1) {
+    sum += data[i] * data[i];
+  }
+  return Math.min(1, Math.sqrt(sum / (end - start)) * 2.2);
+}
+
+function syncKnobs() {
+  for (const ctrl of knobControllers) {
+    const val = Number(ctrl.input.value);
+    const min = Number(ctrl.input.min);
+    const max = Number(ctrl.input.max);
+    const norm = max > min ? (val - min) / (max - min) : 0;
+    const deg = KNOB_MIN_DEG + norm * KNOB_SWEEP_DEG;
+    ctrl.dial.setAttribute('transform', `rotate(${deg.toFixed(1)} 40 40)`);
+    if (ctrl.arcLength > 0) {
+      ctrl.arc.style.strokeDasharray = `${ctrl.arcLength} ${ctrl.arcLength}`;
+      ctrl.arc.style.strokeDashoffset = `${(ctrl.arcLength * (1 - norm)).toFixed(2)}`;
+    }
+    ctrl.control.setAttribute('aria-valuenow', String(val));
+  }
+}
+
+function buildVuMeter() {
+  if (!el.vuLeds) return;
+  for (let i = 0; i < VU_SEGMENTS; i += 1) {
+    const seg = document.createElement('span');
+    seg.className = 'vu-seg';
+    if (i >= 13) seg.classList.add('is-red');
+    else if (i >= 9) seg.classList.add('is-amber');
+    else seg.classList.add('is-green');
+    el.vuLeds.appendChild(seg);
+    vuSegments.push(seg);
+  }
+}
+
+function buildRotaryKnobs() {
+  const units = document.querySelectorAll('.knob-unit');
+  units.forEach((unit) => {
+    const key = unit.dataset.knob;
+    const control = unit.querySelector('.knob-control');
+    const dial = unit.querySelector(`[data-dial="${key}"]`);
+    const arc = unit.querySelector(`[data-arc="${key}"]`);
+    const input = document.getElementById(control.dataset.target);
+    if (!control || !dial || !arc || !input) return;
+
+    const arcLength = typeof arc.getTotalLength === 'function' ? arc.getTotalLength() : 160;
+    const defaultVal = Number(control.dataset.default);
+
+    const setValue = (raw) => {
+      const min = Number(input.min);
+      const max = Number(input.max);
+      const step = Number(input.step) || 1;
+      const clamped = Math.max(min, Math.min(max, raw));
+      const snapped = Math.round((clamped - min) / step) * step + min;
+      const formatted = Number(snapped.toFixed(4));
+      if (Number(input.value) !== formatted) {
+        input.value = String(formatted);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      syncKnobs();
+    };
+
+    control.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      control.setPointerCapture(event.pointerId);
+      const startY = event.clientY;
+      const startVal = Number(input.value);
+      const span = Number(input.max) - Number(input.min);
+
+      const onMove = (moveEvent) => {
+        const deltaY = startY - moveEvent.clientY;
+        const sensitivity = moveEvent.shiftKey ? 420 : 140;
+        setValue(startVal + (deltaY / sensitivity) * span);
+      };
+
+      const onUp = () => {
+        control.removeEventListener('pointermove', onMove);
+        control.removeEventListener('pointerup', onUp);
+        control.removeEventListener('pointercancel', onUp);
+      };
+
+      control.addEventListener('pointermove', onMove);
+      control.addEventListener('pointerup', onUp);
+      control.addEventListener('pointercancel', onUp);
+    });
+
+    control.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      const step = Number(input.step) || 1;
+      const dir = event.deltaY < 0 ? 1 : -1;
+      setValue(Number(input.value) + dir * step);
+    }, { passive: false });
+
+    control.addEventListener('dblclick', () => {
+      setValue(defaultVal);
+    });
+
+    control.addEventListener('keydown', (event) => {
+      const step = Number(input.step) || 1;
+      if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        setValue(Number(input.value) + step);
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setValue(Number(input.value) - step);
+      }
+    });
+
+    knobControllers.push({ control, dial, arc, arcLength, input });
+  });
+
+  syncKnobs();
 }
 
 function dispatch(action) {
@@ -85,6 +237,8 @@ function drawCanvas() {
     activeAccent: getActiveAccent(),
     playheadSec: currentPlayheadSec,
     totalDurationSec,
+    recordingLevel,
+    isRecording: state.phase === 'recording',
   });
 }
 
@@ -137,9 +291,10 @@ function renderUI() {
 
   const isRecording = state.phase === 'recording';
   el.btnRecord.classList.toggle('is-recording', isRecording);
-  el.btnRecordLabel.textContent = isRecording ? 'Stop' : 'Record';
-  if (!isRecording) {
-    el.levelFill.style.width = '0%';
+  el.btnRecordLabel.innerHTML = isRecording ? 'STOP <kbd class="kbd">R</kbd>' : 'REC <kbd class="kbd">R</kbd>';
+  if (!isRecording && state.playback === 'stopped') {
+    recordingLevel = 0;
+    setVuLevel(0);
     el.recTimer.textContent = '0.0s';
   }
 
@@ -158,6 +313,8 @@ function renderUI() {
   el.valPitch.textContent = formatPitchShift(state.params.pitchShiftSemitones);
   el.valTail.textContent = `${Math.round(state.params.tailSeconds * 1000)} ms`;
   el.valGate.textContent = `${Math.round(state.params.gateThreshold * 100)}%`;
+
+  syncKnobs();
 
   const hasAudio = Boolean(state.renderedBuffer && state.wavBytes);
   el.btnPlaySynth.disabled = !state.renderedBuffer || isRecording;
@@ -198,35 +355,56 @@ function renderUI() {
 }
 
 function buildStaticControls() {
-  for (const sample of SAMPLE_TAKES) {
+  SAMPLE_TAKES.forEach((sample, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'btn sample-btn';
-    btn.textContent = sample.label;
+    btn.className = 'sample-btn';
     btn.title = sample.description;
+
+    const bankId = document.createElement('span');
+    bankId.className = 'sample-bank-id';
+    bankId.textContent = `A${idx + 1}`;
+
+    const label = document.createElement('span');
+    label.textContent = sample.label;
+
+    btn.appendChild(bankId);
+    btn.appendChild(label);
     btn.addEventListener('click', () => {
       loadSample(sample.id);
     });
     el.samplesList.appendChild(btn);
     sampleButtons.set(sample.id, btn);
-  }
+  });
 
   PATCH_REGISTRY.forEach((patch, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'patch-pad';
     btn.style.setProperty('--pad-accent', patch.accent);
+    btn.title = patch.summary;
+
+    const led = document.createElement('span');
+    led.className = 'patch-led';
+    led.setAttribute('aria-hidden', 'true');
+
+    const iconWrap = document.createElement('div');
+    iconWrap.innerHTML = PATCH_ICONS[patch.id] || '';
+    const iconSvg = iconWrap.firstChild;
+
+    const meta = document.createElement('div');
+    meta.className = 'patch-pad-meta';
 
     const head = document.createElement('div');
     head.className = 'patch-pad-head';
 
     const indexEl = document.createElement('span');
     indexEl.className = 'patch-index';
-    indexEl.textContent = String(idx + 1).padStart(2, '0');
+    indexEl.textContent = String(idx + 1);
 
     const name = document.createElement('span');
     name.className = 'patch-name';
-    name.textContent = patch.label;
+    name.textContent = patch.label.replace(' Square', '');
 
     const summary = document.createElement('span');
     summary.className = 'patch-summary';
@@ -234,8 +412,12 @@ function buildStaticControls() {
 
     head.appendChild(indexEl);
     head.appendChild(name);
-    btn.appendChild(head);
-    btn.appendChild(summary);
+    meta.appendChild(head);
+    meta.appendChild(summary);
+
+    btn.appendChild(led);
+    if (iconSvg) btn.appendChild(iconSvg);
+    btn.appendChild(meta);
 
     btn.addEventListener('click', () => {
       selectPatch(patch.id);
@@ -263,7 +445,9 @@ function stopPlayback() {
     }
     playSource = null;
   }
+  playBuffer = null;
   currentPlayheadSec = -1;
+  setVuLevel(0);
   if (state.playback !== 'stopped') {
     dispatch({ type: 'STOP_PLAYBACK' });
   } else {
@@ -295,6 +479,7 @@ async function playAudioBuffer(buffer, mode) {
     source.connect(ctx.destination);
 
     playSource = source;
+    playBuffer = buffer;
     playDurationSec = buffer.duration;
     playStartedAt = ctx.currentTime;
     currentPlayheadSec = 0;
@@ -315,6 +500,7 @@ async function playAudioBuffer(buffer, mode) {
         return;
       }
       currentPlayheadSec = elapsed;
+      setVuLevel(sampleBufferRms(playBuffer, elapsed));
       drawCanvas();
       playRafId = requestAnimationFrame(tick);
     };
@@ -419,6 +605,8 @@ async function toggleRecording() {
   if (state.phase === 'recording' && micSession) {
     const session = micSession;
     micSession = null;
+    recordingLevel = 0;
+    setVuLevel(0);
     try {
       const rawTake = await session.stop();
       if (!rawTake.samples.length) {
@@ -442,7 +630,9 @@ async function toggleRecording() {
   try {
     micSession = await startMicRecording({
       onLevel: (level) => {
-        el.levelFill.style.width = `${Math.round(Math.min(1, level) * 100)}%`;
+        recordingLevel = Math.min(1, level);
+        setVuLevel(recordingLevel);
+        drawCanvas();
       },
       onElapsed: (elapsed) => {
         el.recTimer.textContent = `${elapsed.toFixed(1)}s`;
@@ -450,6 +640,8 @@ async function toggleRecording() {
     });
   } catch (err) {
     micSession = null;
+    recordingLevel = 0;
+    setVuLevel(0);
     dispatch({
       type: 'ERROR',
       message: err instanceof Error ? err.message : 'Microphone access denied or unavailable.',
@@ -530,19 +722,32 @@ function bindEvents() {
   el.btnStop.addEventListener('click', stopPlayback);
   el.btnDownload.addEventListener('click', downloadWav);
 
+  el.canvasWrap.addEventListener('click', () => {
+    if (state.renderedBuffer && state.phase !== 'recording') {
+      playAudioBuffer(state.renderedBuffer, 'synth');
+    }
+  });
+
   window.addEventListener('keydown', (event) => {
     const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
 
-    if (event.code === 'KeyR' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (event.code === 'KeyR') {
       event.preventDefault();
       toggleRecording();
-    } else if (event.code === 'Space' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    } else if (event.code === 'Space') {
       event.preventDefault();
       if (state.playback === 'synth') {
         stopPlayback();
       } else if (state.renderedBuffer && state.phase !== 'recording') {
         playAudioBuffer(state.renderedBuffer, 'synth');
+      }
+    } else if (event.key >= '1' && event.key <= '5') {
+      const idx = Number(event.key) - 1;
+      if (PATCH_REGISTRY[idx]) {
+        event.preventDefault();
+        selectPatch(PATCH_REGISTRY[idx].id);
       }
     }
   });
@@ -555,7 +760,9 @@ function bindEvents() {
   }
 }
 
+buildVuMeter();
 buildStaticControls();
+buildRotaryKnobs();
 bindEvents();
 renderUI();
 loadSample('bzzz-pew');

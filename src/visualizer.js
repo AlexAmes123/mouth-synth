@@ -1,26 +1,27 @@
 import { DSP_CONFIG } from './types.js';
 
 const TRACK_META = [
-  { index: '01', key: 'waveform', label: 'WAVEFORM', unit: 'In / Synth', color: '#C97A40' },
-  { index: '02', key: 'pitch', label: 'PITCH', unit: 'Hz', color: '#7CC6FE' },
-  { index: '03', key: 'amplitude', label: 'ENVELOPE', unit: '0–100%', color: '#E4A143' },
-  { index: '04', key: 'centroid', label: 'CENTROID', unit: 'Hz', color: '#D9D5C9' },
-  { index: '05', key: 'noise', label: 'NOISE', unit: '0–100%', color: '#6FC28E' },
+  { index: '01', key: 'waveform', label: 'WAVEFORM', unit: 'In / Synth', color: '#e08a42' },
+  { index: '02', key: 'pitch', label: 'PITCH', unit: 'Hz', color: '#64d2ff' },
+  { index: '03', key: 'amplitude', label: 'ENVELOPE', unit: '0–100%', color: '#f2a93b' },
+  { index: '04', key: 'centroid', label: 'CENTROID', unit: 'Hz', color: '#e6e2d6' },
+  { index: '05', key: 'noise', label: 'NOISE', unit: '0–100%', color: '#57d18c' },
 ];
 
-const BG_CANVAS = '#121210';
-const BG_TRACK = '#171614';
-const BG_LABEL = '#141311';
-const BORDER_COLOR = '#262420';
-const GRID_COLOR = 'rgba(246, 244, 238, 0.055)';
-const TEXT_INDEX = '#68645B';
-const TEXT_PRIMARY = '#E8E5DD';
-const TEXT_MUTED = '#858075';
-const PLAYHEAD_COLOR = '#E85630';
+const BG_CANVAS = '#0b0c0a';
+const BG_TRACK = '#10110e';
+const BG_LABEL = '#131411';
+const BORDER_COLOR = '#262521';
+const GRATICULE_COLOR = 'rgba(235, 231, 220, 0.22)';
+const MIDLINE_COLOR = 'rgba(235, 231, 220, 0.05)';
+const TEXT_INDEX = '#68655c';
+const TEXT_PRIMARY = '#ebe7dc';
+const TEXT_MUTED = '#858278';
+const PLAYHEAD_COLOR = '#ff542e';
 
 function hexToRgba(hex, alpha) {
   if (typeof hex !== 'string' || !hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) {
-    return `rgba(217, 140, 74, ${alpha})`;
+    return `rgba(224, 138, 66, ${alpha})`;
   }
   const full =
     hex.length === 4
@@ -32,7 +33,19 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function drawWaveformEnvelope(ctx, samples, sampleRate, plotX, plotY, plotW, plotH, totalDuration, strokeStyle, fillStyle) {
+function drawWaveformEnvelope(
+  ctx,
+  samples,
+  sampleRate,
+  plotX,
+  plotY,
+  plotW,
+  plotH,
+  totalDuration,
+  strokeStyle,
+  fillStyle,
+  glowColor = null
+) {
   if (!samples || samples.length === 0 || !Number.isFinite(sampleRate) || sampleRate <= 0 || totalDuration <= 0) {
     return;
   }
@@ -43,7 +56,6 @@ function drawWaveformEnvelope(ctx, samples, sampleRate, plotX, plotY, plotW, plo
   const activeWidth = Math.min(plotW, Math.max(1, (sampleDuration / totalDuration) * plotW));
   const pixelCount = Math.max(1, Math.floor(activeWidth));
 
-  ctx.beginPath();
   const mins = new Float32Array(pixelCount);
   const maxs = new Float32Array(pixelCount);
 
@@ -84,17 +96,23 @@ function drawWaveformEnvelope(ctx, samples, sampleRate, plotX, plotY, plotW, plo
     ctx.fill();
   }
 
+  ctx.save();
+  if (glowColor) {
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 6;
+  }
   ctx.beginPath();
   for (let px = 0; px < pixelCount; px += 1) {
     const x = plotX + px + 0.5;
     const yTop = midY - maxs[px] * maxAmp;
     const yBot = midY - mins[px] * maxAmp;
     ctx.moveTo(x, yTop);
-    ctx.lineTo(x, Math.max(yTop + 0.75, yBot));
+    ctx.lineTo(x, Math.max(yTop + 0.85, yBot));
   }
   ctx.strokeStyle = strokeStyle;
   ctx.lineWidth = 1;
   ctx.stroke();
+  ctx.restore();
 }
 
 function formatHz(hz) {
@@ -117,16 +135,18 @@ export function drawAnalysisCanvas(
     take = null,
     curves = null,
     renderedBuffer = null,
-    activeAccent = '#C97A40',
+    activeAccent = '#e08a42',
     playheadSec = -1,
     totalDurationSec = 0,
+    recordingLevel = 0,
+    isRecording = false,
   } = {}
 ) {
   if (!canvas || typeof canvas.getContext !== 'function') return;
 
   const rect = canvas.getBoundingClientRect();
   const width = Math.max(320, Math.floor(rect.width || canvas.clientWidth || 800));
-  const height = Math.max(280, Math.floor(rect.height || canvas.clientHeight || 420));
+  const height = Math.max(280, Math.floor(rect.height || canvas.clientHeight || 390));
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   const targetW = Math.floor(width * dpr);
@@ -146,13 +166,13 @@ export function drawAnalysisCanvas(
   ctx.fillRect(0, 0, width, height);
 
   const padTop = 8;
-  const padRight = 12;
-  const axisHeight = 24;
-  const labelWidth = width < 520 ? 84 : 112;
-  const trackGap = 6;
+  const padRight = 10;
+  const axisHeight = 22;
+  const labelWidth = width < 520 ? 82 : 108;
+  const trackGap = 5;
   const trackCount = TRACK_META.length;
   const usableH = height - padTop - axisHeight - trackGap * (trackCount - 1);
-  const waveformH = Math.round(usableH * 0.26);
+  const waveformH = Math.round(usableH * 0.27);
   const curveH = Math.floor((usableH - waveformH) / (trackCount - 1));
   const plotX = labelWidth;
   const plotW = Math.max(10, width - labelWidth - padRight);
@@ -161,7 +181,6 @@ export function drawAnalysisCanvas(
   const curvesDur = curves ? curves.durationSec : 0;
   const renderedDur = renderedBuffer ? renderedBuffer.duration : 0;
   const totalDuration = Math.max(totalDurationSec || 0, takeDur, curvesDur, renderedDur, 0.5);
-
   const timeStep = chooseTimeStep(totalDuration);
 
   let yCursor = padTop;
@@ -177,6 +196,7 @@ export function drawAnalysisCanvas(
     const meta = TRACK_META[i];
     const { y, h } = trackBounds[i];
     const color = i === 0 ? activeAccent : meta.color;
+    const midY = Math.round(y + h * 0.5) + 0.5;
 
     ctx.fillStyle = BG_LABEL;
     ctx.fillRect(0, y, labelWidth - 1, h);
@@ -185,42 +205,45 @@ export function drawAnalysisCanvas(
     ctx.fillRect(plotX, y, plotW, h);
 
     ctx.fillStyle = color;
-    ctx.fillRect(0, y, 3, h);
+    ctx.fillRect(0, y, 2.5, h);
 
     ctx.strokeStyle = BORDER_COLOR;
     ctx.lineWidth = 1;
     ctx.strokeRect(plotX + 0.5, y + 0.5, plotW - 1, h - 1);
 
-    ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = '700 9px "PT Mono", ui-monospace, Menlo, monospace';
     ctx.fillStyle = TEXT_INDEX;
     ctx.textBaseline = 'middle';
     ctx.fillText(meta.index, 10, y + h * 0.28);
 
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = '700 10px "PT Mono", ui-monospace, Menlo, monospace';
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.fillText(meta.label, 10, y + h * 0.52);
+    ctx.fillText(meta.label, 10, y + h * 0.53);
 
-    ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = '400 8.5px "PT Mono", ui-monospace, Menlo, monospace';
     ctx.fillStyle = TEXT_MUTED;
-    ctx.fillText(meta.unit, 10, y + h * 0.74);
+    ctx.fillText(meta.unit, 10, y + h * 0.76);
 
-    ctx.strokeStyle = GRID_COLOR;
+    ctx.strokeStyle = MIDLINE_COLOR;
     ctx.beginPath();
-    ctx.moveTo(plotX, Math.round(y + h * 0.5) + 0.5);
-    ctx.lineTo(plotX + plotW, Math.round(y + h * 0.5) + 0.5);
+    ctx.moveTo(plotX, midY);
+    ctx.lineTo(plotX + plotW, midY);
     ctx.stroke();
 
+    ctx.strokeStyle = GRATICULE_COLOR;
     ctx.beginPath();
     for (let t = timeStep; t < totalDuration; t += timeStep) {
       const gx = Math.round(plotX + (t / totalDuration) * plotW) + 0.5;
-      ctx.moveTo(gx, y);
-      ctx.lineTo(gx, y + h);
+      ctx.moveTo(gx - 2.5, midY);
+      ctx.lineTo(gx + 2.5, midY);
+      ctx.moveTo(gx, midY - 2.5);
+      ctx.lineTo(gx, midY + 2.5);
     }
     ctx.stroke();
   }
 
   const axisY = height - axisHeight;
-  ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+  ctx.font = '400 9.5px "PT Mono", ui-monospace, Menlo, monospace';
   ctx.fillStyle = TEXT_MUTED;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
@@ -231,11 +254,29 @@ export function drawAnalysisCanvas(
   }
   ctx.textAlign = 'left';
 
+  if (isRecording) {
+    const { y, h } = trackBounds[0];
+    const midY = y + h * 0.5;
+    const amp = Math.max(2, Math.min(1, recordingLevel) * h * 0.42);
+    ctx.save();
+    ctx.strokeStyle = PLAYHEAD_COLOR;
+    ctx.shadowColor = 'rgba(255, 84, 46, 0.75)';
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(plotX + 6, midY);
+    ctx.lineTo(plotX + plotW - 6, midY);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 84, 46, 0.25)';
+    ctx.fillRect(plotX + 6, midY - amp, Math.max(4, (plotW - 12) * Math.min(1, recordingLevel)), amp * 2);
+    ctx.restore();
+  }
+
   if (!take && !curves && !renderedBuffer) {
-    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = '400 11px "PT Mono", ui-monospace, Menlo, monospace';
     ctx.fillStyle = TEXT_MUTED;
     ctx.textAlign = 'center';
-    ctx.fillText('Select a sample take, upload audio, or record a mouth sound', plotX + plotW * 0.5, height * 0.48);
+    ctx.fillText('PRESS REC, LOAD AUDIO, OR SELECT BANK A1–A4', plotX + plotW * 0.5, height * 0.48);
     ctx.restore();
     return;
   }
@@ -252,8 +293,8 @@ export function drawAnalysisCanvas(
         plotW,
         h,
         totalDuration,
-        'rgba(232, 229, 221, 0.28)',
-        'rgba(232, 229, 221, 0.07)'
+        'rgba(235, 231, 220, 0.22)',
+        'rgba(235, 231, 220, 0.05)'
       );
     }
     if (renderedBuffer && typeof renderedBuffer.getChannelData === 'function') {
@@ -267,16 +308,17 @@ export function drawAnalysisCanvas(
         plotW,
         h,
         totalDuration,
-        hexToRgba(activeAccent, 0.92),
-        hexToRgba(activeAccent, 0.22)
+        hexToRgba(activeAccent, 0.94),
+        hexToRgba(activeAccent, 0.18),
+        hexToRgba(activeAccent, 0.48)
       );
     }
 
-    ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.font = '700 8.5px "PT Mono", ui-monospace, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(232, 229, 221, 0.58)';
-    ctx.fillText('ORIG', plotX + plotW - 48, y + 5);
+    ctx.fillStyle = 'rgba(235, 231, 220, 0.48)';
+    ctx.fillText('ORIG', plotX + plotW - 46, y + 5);
     ctx.fillStyle = activeAccent;
     ctx.fillText('SYNTH', plotX + plotW - 6, y + 5);
     ctx.textAlign = 'left';
@@ -289,9 +331,9 @@ export function drawAnalysisCanvas(
       return plotX + (t / totalDuration) * plotW;
     };
 
-      {
+    {
       const { y, h } = trackBounds[1];
-      const pad = 6;
+      const pad = 7;
       const innerH = h - pad * 2;
       let minP = Infinity;
       let maxP = -Infinity;
@@ -307,12 +349,16 @@ export function drawAnalysisCanvas(
       const logLo = Math.log(loHz);
       const logSpan = Math.log(hiHz) - logLo;
 
-      ctx.strokeStyle = '#7CC6FE';
+      ctx.save();
+      ctx.strokeStyle = '#64d2ff';
+      ctx.shadowColor = 'rgba(100, 210, 255, 0.55)';
+      ctx.shadowBlur = 5;
       ctx.lineWidth = 1.75;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.beginPath();
       let drawing = false;
+      const dots = [];
       for (let i = 0; i < frameCount; i += 1) {
         const isVoiced = curves.voiced[i] > 0.2 && curves.pitchHz[i] > 0;
         if (!isVoiced) {
@@ -324,6 +370,7 @@ export function drawAnalysisCanvas(
         const py = y + pad + (1 - norm) * innerH;
         if (!drawing) {
           ctx.moveTo(x, py);
+          dots.push([x, py]);
           drawing = true;
         } else {
           ctx.lineTo(x, py);
@@ -331,7 +378,15 @@ export function drawAnalysisCanvas(
       }
       ctx.stroke();
 
-      ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.fillStyle = '#a6e6ff';
+      for (let i = 0; i < dots.length; i += 1) {
+        ctx.beginPath();
+        ctx.arc(dots[i][0], dots[i][1], 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.font = '400 8.5px "PT Mono", ui-monospace, Menlo, monospace';
       ctx.fillStyle = TEXT_MUTED;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
@@ -343,9 +398,9 @@ export function drawAnalysisCanvas(
       ctx.textAlign = 'left';
     }
 
-      {
+    {
       const { y, h } = trackBounds[2];
-      const pad = 5;
+      const pad = 6;
       const innerH = h - pad * 2;
       const baseY = y + h - pad;
 
@@ -358,9 +413,12 @@ export function drawAnalysisCanvas(
       }
       ctx.lineTo(xForFrame(frameCount - 1), baseY);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(228, 161, 67, 0.16)';
+      ctx.fillStyle = 'rgba(242, 169, 59, 0.16)';
       ctx.fill();
 
+      ctx.save();
+      ctx.shadowColor = 'rgba(242, 169, 59, 0.45)';
+      ctx.shadowBlur = 4;
       ctx.beginPath();
       for (let i = 0; i < frameCount; i += 1) {
         const x = xForFrame(i);
@@ -368,11 +426,12 @@ export function drawAnalysisCanvas(
         if (i === 0) ctx.moveTo(x, py);
         else ctx.lineTo(x, py);
       }
-      ctx.strokeStyle = '#E4A143';
+      ctx.strokeStyle = '#f2a93b';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.restore();
 
-      ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.font = '400 8.5px "PT Mono", ui-monospace, Menlo, monospace';
       ctx.fillStyle = TEXT_MUTED;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
@@ -382,12 +441,15 @@ export function drawAnalysisCanvas(
       ctx.textAlign = 'left';
     }
 
-      {
+    {
       const { y, h } = trackBounds[3];
-      const pad = 5;
+      const pad = 6;
       const innerH = h - pad * 2;
       const baseY = y + h - pad;
 
+      ctx.save();
+      ctx.shadowColor = 'rgba(230, 226, 214, 0.35)';
+      ctx.shadowBlur = 4;
       ctx.beginPath();
       let drawing = false;
       for (let i = 0; i < frameCount; i += 1) {
@@ -404,11 +466,12 @@ export function drawAnalysisCanvas(
           ctx.lineTo(x, py);
         }
       }
-      ctx.strokeStyle = '#D9D5C9';
+      ctx.strokeStyle = '#e6e2d6';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.restore();
 
-      ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.font = '400 8.5px "PT Mono", ui-monospace, Menlo, monospace';
       ctx.fillStyle = TEXT_MUTED;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
@@ -418,9 +481,9 @@ export function drawAnalysisCanvas(
       ctx.textAlign = 'left';
     }
 
-      {
+    {
       const { y, h } = trackBounds[4];
-      const pad = 5;
+      const pad = 6;
       const innerH = h - pad * 2;
       const baseY = y + h - pad;
 
@@ -433,9 +496,12 @@ export function drawAnalysisCanvas(
       }
       ctx.lineTo(xForFrame(frameCount - 1), baseY);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(111, 194, 142, 0.13)';
+      ctx.fillStyle = 'rgba(87, 209, 140, 0.14)';
       ctx.fill();
 
+      ctx.save();
+      ctx.shadowColor = 'rgba(87, 209, 140, 0.4)';
+      ctx.shadowBlur = 4;
       ctx.beginPath();
       for (let i = 0; i < frameCount; i += 1) {
         const x = xForFrame(i);
@@ -443,24 +509,28 @@ export function drawAnalysisCanvas(
         if (i === 0) ctx.moveTo(x, py);
         else ctx.lineTo(x, py);
       }
-      ctx.strokeStyle = '#6FC28E';
+      ctx.strokeStyle = '#57d18c';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.restore();
 
-      ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.font = '400 8.5px "PT Mono", ui-monospace, Menlo, monospace';
       ctx.fillStyle = TEXT_MUTED;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
-      ctx.fillText('Noisy 100%', plotX + plotW - 6, y + 4);
+      ctx.fillText('NOISY 100%', plotX + plotW - 6, y + 4);
       ctx.textBaseline = 'bottom';
-      ctx.fillText('Tonal 0%', plotX + plotW - 6, y + h - 4);
+      ctx.fillText('TONAL 0%', plotX + plotW - 6, y + h - 4);
       ctx.textAlign = 'left';
     }
   }
 
   if (Number.isFinite(playheadSec) && playheadSec >= 0 && playheadSec <= totalDuration) {
     const px = Math.round(plotX + (playheadSec / totalDuration) * plotW) + 0.5;
+    ctx.save();
     ctx.strokeStyle = PLAYHEAD_COLOR;
+    ctx.shadowColor = 'rgba(255, 84, 46, 0.85)';
+    ctx.shadowBlur = 7;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(px, padTop);
@@ -469,11 +539,12 @@ export function drawAnalysisCanvas(
 
     ctx.fillStyle = PLAYHEAD_COLOR;
     ctx.beginPath();
-    ctx.moveTo(px - 4, padTop);
-    ctx.lineTo(px + 4, padTop);
-    ctx.lineTo(px, padTop + 5);
+    ctx.moveTo(px - 4.5, padTop);
+    ctx.lineTo(px + 4.5, padTop);
+    ctx.lineTo(px, padTop + 5.5);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
 
   ctx.restore();

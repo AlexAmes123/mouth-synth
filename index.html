@@ -3,179 +3,252 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mouth Synth — Local DSP Synthesizer</title>
+    <title>VOX-04 — Acoustic Foley Synth</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div class="console">
-      <header class="header">
-        <div class="brand">
-          <h1 class="title">MOUTH SYNTH</h1>
-          <p class="subtitle">DSP-04 / LOCAL WEB AUDIO / NO ML</p>
-        </div>
-        <div class="phase-badge" id="phase-badge" data-phase="idle">IDLE</div>
-      </header>
+    <svg class="svg-defs" width="0" height="0" aria-hidden="true">
+      <defs>
+        <filter id="chassis-grain" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.88" numOctaves="2" stitchTiles="stitch" />
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="0.055" />
+          </feComponentTransfer>
+        </filter>
+        <linearGradient id="knob-metal" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3e3d39" />
+          <stop offset="50%" stop-color="#22211e" />
+          <stop offset="100%" stop-color="#141412" />
+        </linearGradient>
+        <linearGradient id="knob-rim" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#6b6860" />
+          <stop offset="100%" stop-color="#181715" />
+        </linearGradient>
+      </defs>
+    </svg>
 
-      <div class="error-banner" id="error-banner" hidden role="alert">
-        <span class="error-text" id="error-text"></span>
-        <button type="button" class="btn-dismiss" id="error-dismiss" aria-label="Dismiss error">
-          Dismiss
-        </button>
-      </div>
+    <div class="studio-desk">
+      <div class="chassis" role="application" aria-label="VOX-04 Acoustic Foley Synthesizer">
+        <div class="chassis-texture" aria-hidden="true"></div>
+        <span class="screw screw-tl" aria-hidden="true"></span>
+        <span class="screw screw-tr" aria-hidden="true"></span>
+        <span class="screw screw-bl" aria-hidden="true"></span>
+        <span class="screw screw-br" aria-hidden="true"></span>
 
-      <main class="workspace">
-        <aside class="deck-controls" aria-label="Instrument Controls">
-          <section class="deck-section" aria-label="Input and Capture">
-            <div class="section-head">
-              <span class="group-label">01 / Input</span>
+        <header class="faceplate-top">
+          <div class="brand-cluster">
+            <svg class="speaker-grille" viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
+              <circle cx="22" cy="22" r="20" fill="#b7b1a4" stroke="#999284" stroke-width="0.8" />
+              <g fill="#2b2925">
+                <circle cx="22" cy="10" r="1.4" />
+                <circle cx="15" cy="12" r="1.4" /><circle cx="29" cy="12" r="1.4" />
+                <circle cx="10" cy="17" r="1.5" /><circle cx="16" cy="17" r="1.5" /><circle cx="22" cy="17" r="1.6" /><circle cx="28" cy="17" r="1.5" /><circle cx="34" cy="17" r="1.5" />
+                <circle cx="8" cy="22" r="1.4" /><circle cx="14" cy="22" r="1.6" /><circle cx="22" cy="22" r="1.8" /><circle cx="30" cy="22" r="1.6" /><circle cx="36" cy="22" r="1.4" />
+                <circle cx="10" cy="27" r="1.5" /><circle cx="16" cy="27" r="1.5" /><circle cx="22" cy="27" r="1.6" /><circle cx="28" cy="27" r="1.5" /><circle cx="34" cy="27" r="1.5" />
+                <circle cx="15" cy="32" r="1.4" /><circle cx="29" cy="32" r="1.4" />
+                <circle cx="22" cy="34" r="1.4" />
+              </g>
+            </svg>
+            <div class="brand-lockup">
+              <h1 class="wordmark">VOX-04</h1>
+              <p class="silkscreen">ACOUSTIC FOLEY SYNTH · 4-CURVE DSP · ZERO ML</p>
+            </div>
+          </div>
+
+          <div class="vu-window" aria-label="16-segment level meter">
+            <span class="vu-caption">LEVEL</span>
+            <div class="vu-leds" id="vu-leds"></div>
+            <div class="vu-compat-track" aria-hidden="true">
+              <div class="vu-compat-fill" id="level-fill"></div>
+            </div>
+          </div>
+
+          <div class="status-screen">
+            <div class="status-row">
+              <span class="phase-badge" id="phase-badge" data-phase="idle">IDLE</span>
               <span class="rec-timer" id="rec-timer">0.0s</span>
             </div>
+            <div class="source-readout" id="active-source-label">—</div>
+          </div>
+        </header>
 
-            <div class="input-actions">
-              <button type="button" class="btn btn-record" id="btn-record">
-                <span class="rec-dot" aria-hidden="true"></span>
-                <span id="btn-record-label">Record</span>
-                <kbd class="kbd">R</kbd>
-              </button>
-              <label class="btn btn-upload" for="file-upload">
-                <span>Upload Audio</span>
-                <input
-                  type="file"
-                  id="file-upload"
-                  accept=".wav,.mp3,.ogg,.m4a,.webm"
-                  hidden
-                />
-              </label>
+        <div class="error-banner" id="error-banner" hidden role="alert">
+          <span class="error-text" id="error-text"></span>
+          <button type="button" class="btn-dismiss" id="error-dismiss" aria-label="Dismiss error">
+            Dismiss
+          </button>
+        </div>
+
+        <section class="scope-bay" aria-label="Phosphor Analysis Oscilloscope">
+          <div class="scope-bezel">
+            <div class="scope-topbar">
+              <span class="scope-model">CRT-4C // MULTI-TRACE ANALYZER</span>
+              <span class="scope-hint">CLICK TRACE TO AUDITION</span>
+            </div>
+            <div class="canvas-wrap" id="canvas-wrap">
+              <canvas id="analysis-canvas"></canvas>
+              <div class="scope-glass" aria-hidden="true"></div>
+            </div>
+            <footer class="telemetry-strip" aria-label="DSP Telemetry">
+              <div class="metric">
+                <span class="metric-label">DUR</span>
+                <span class="metric-value" id="tel-duration">—</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">FRAMES</span>
+                <span class="metric-value" id="tel-frames">—</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">HOP</span>
+                <span class="metric-value" id="tel-hop">—</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">RENDER</span>
+                <span class="metric-value" id="tel-render">—</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">PITCH</span>
+                <span class="metric-value" id="tel-pitch">—</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">NOISE</span>
+                <span class="metric-value" id="tel-noise">—</span>
+              </div>
+            </footer>
+          </div>
+        </section>
+
+        <main class="hardware-deck" aria-label="Control Deck">
+          <section class="deck-bay bay-capture" aria-label="Capture and Transport">
+            <div class="bay-header">
+              <span class="bay-label">A / CAPTURE &amp; TRANSPORT</span>
             </div>
 
-            <div class="meter-block" aria-label="Input level">
-              <span class="meter-label">IN</span>
-              <div class="meter-track">
-                <div class="meter-fill" id="level-fill"></div>
+            <div class="capture-top">
+              <div class="rec-well">
+                <button type="button" class="btn-record-hardware" id="btn-record" title="Record or stop microphone (R)">
+                  <span class="rec-cap">
+                    <span class="rec-dot" aria-hidden="true"></span>
+                  </span>
+                </button>
+                <span class="cap-legend" id="btn-record-label">REC <kbd class="kbd">R</kbd></span>
+              </div>
+
+              <div class="transport-stack">
+                <div class="transport-keys">
+                  <button type="button" class="hw-key hw-key-dark" id="btn-play-synth" title="Play synthesized output (Space)">
+                    <span>PLAY</span>
+                    <kbd class="kbd">SPC</kbd>
+                  </button>
+                  <button type="button" class="hw-key" id="btn-play-orig" title="Play original input">
+                    <span>ORIG</span>
+                  </button>
+                  <button type="button" class="hw-key" id="btn-stop" title="Stop playback">
+                    <span>STOP</span>
+                  </button>
+                </div>
+                <label class="hw-jack" for="file-upload" title="Load audio file from disk">
+                  <span class="jack-hole" aria-hidden="true"></span>
+                  <span>LOAD AUDIO FILE</span>
+                  <input
+                    type="file"
+                    id="file-upload"
+                    accept=".wav,.mp3,.ogg,.m4a,.webm"
+                    hidden
+                  />
+                </label>
               </div>
             </div>
 
-            <div class="samples-list" id="samples-list"></div>
+            <div class="bank-wrap">
+              <span class="bay-sublabel">SAMPLE BANK</span>
+              <div class="samples-list" id="samples-list"></div>
+            </div>
           </section>
 
-          <section class="deck-section" aria-label="Material Patch">
-            <div class="section-head">
-              <span class="group-label">02 / Material Patch</span>
+          <section class="deck-bay bay-materials" aria-label="Material Synthesis Engine">
+            <div class="bay-header">
+              <span class="bay-label">B / MATERIAL ENGINE</span>
+              <span class="bay-micro">KEYS 1–5</span>
             </div>
             <div class="patches-grid" id="patches-grid"></div>
           </section>
 
-          <section class="deck-section" aria-label="Shaping Faders">
-            <div class="section-head">
-              <span class="group-label">03 / Shaping</span>
+          <section class="deck-bay bay-encoders" aria-label="Rotary Encoders and WAV Export">
+            <div class="bay-header">
+              <span class="bay-label">C / SHAPING &amp; OUT</span>
+              <span class="bay-micro">DRAG / DBL-CLICK</span>
             </div>
-            <div class="sliders-grid">
-              <div class="slider-control">
-                <div class="slider-head">
-                  <label for="slider-pitch">Pitch Shift</label>
-                  <output class="slider-value" id="val-pitch" for="slider-pitch">+0 st</output>
+
+            <div class="knobs-row">
+              <div class="knob-unit" data-knob="pitch">
+                <div class="knob-control" role="slider" tabindex="0" aria-label="Pitch Shift" aria-valuemin="-12" aria-valuemax="12" aria-valuenow="0" data-target="slider-pitch" data-default="0">
+                  <svg class="knob-svg" viewBox="0 0 80 80" width="68" height="68" aria-hidden="true">
+                    <path class="knob-arc-bg" d="M 16 64 A 34 34 0 1 1 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" />
+                    <path class="knob-arc-val" data-arc="pitch" d="M 16 64 A 34 34 0 1 1 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" />
+                    <circle cx="40" cy="40" r="26" fill="url(#knob-rim)" />
+                    <g class="knob-dial" data-dial="pitch" transform="rotate(0 40 40)">
+                      <circle cx="40" cy="40" r="23" fill="url(#knob-metal)" stroke="#0e0e0c" stroke-width="1" />
+                      <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                      <rect x="38.5" y="19" width="3" height="10" rx="1" fill="#f0ebe0" class="knob-pointer" />
+                    </g>
+                  </svg>
                 </div>
-                <input
-                  type="range"
-                  id="slider-pitch"
-                  min="-12"
-                  max="12"
-                  step="1"
-                  value="0"
-                />
+                <span class="knob-label">PITCH</span>
+                <output class="knob-value" id="val-pitch" for="slider-pitch">+0 st</output>
+                <input class="sr-range" type="range" id="slider-pitch" min="-12" max="12" step="1" value="0" aria-hidden="true" tabindex="-1" />
               </div>
 
-              <div class="slider-control">
-                <div class="slider-head">
-                  <label for="slider-tail">Tail</label>
-                  <output class="slider-value" id="val-tail" for="slider-tail">250 ms</output>
+              <div class="knob-unit" data-knob="tail">
+                <div class="knob-control" role="slider" tabindex="0" aria-label="Tail" aria-valuemin="20" aria-valuemax="750" aria-valuenow="250" data-target="slider-tail" data-default="250">
+                  <svg class="knob-svg" viewBox="0 0 80 80" width="68" height="68" aria-hidden="true">
+                    <path class="knob-arc-bg" d="M 16 64 A 34 34 0 1 1 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" />
+                    <path class="knob-arc-val" data-arc="tail" d="M 16 64 A 34 34 0 1 1 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" />
+                    <circle cx="40" cy="40" r="26" fill="url(#knob-rim)" />
+                    <g class="knob-dial" data-dial="tail" transform="rotate(0 40 40)">
+                      <circle cx="40" cy="40" r="23" fill="url(#knob-metal)" stroke="#0e0e0c" stroke-width="1" />
+                      <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                      <rect x="38.5" y="19" width="3" height="10" rx="1" fill="#f0ebe0" class="knob-pointer" />
+                    </g>
+                  </svg>
                 </div>
-                <input
-                  type="range"
-                  id="slider-tail"
-                  min="20"
-                  max="750"
-                  step="10"
-                  value="250"
-                />
+                <span class="knob-label">TAIL</span>
+                <output class="knob-value" id="val-tail" for="slider-tail">250 ms</output>
+                <input class="sr-range" type="range" id="slider-tail" min="20" max="750" step="10" value="250" aria-hidden="true" tabindex="-1" />
               </div>
 
-              <div class="slider-control">
-                <div class="slider-head">
-                  <label for="slider-gate">Gate</label>
-                  <output class="slider-value" id="val-gate" for="slider-gate">4%</output>
+              <div class="knob-unit" data-knob="gate">
+                <div class="knob-control" role="slider" tabindex="0" aria-label="Gate" aria-valuemin="0" aria-valuemax="25" aria-valuenow="4" data-target="slider-gate" data-default="4">
+                  <svg class="knob-svg" viewBox="0 0 80 80" width="68" height="68" aria-hidden="true">
+                    <path class="knob-arc-bg" d="M 16 64 A 34 34 0 1 1 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" />
+                    <path class="knob-arc-val" data-arc="gate" d="M 16 64 A 34 34 0 1 1 64 64" fill="none" stroke-width="3.5" stroke-linecap="round" />
+                    <circle cx="40" cy="40" r="26" fill="url(#knob-rim)" />
+                    <g class="knob-dial" data-dial="gate" transform="rotate(0 40 40)">
+                      <circle cx="40" cy="40" r="23" fill="url(#knob-metal)" stroke="#0e0e0c" stroke-width="1" />
+                      <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+                      <rect x="38.5" y="19" width="3" height="10" rx="1" fill="#f0ebe0" class="knob-pointer" />
+                    </g>
+                  </svg>
                 </div>
-                <input
-                  type="range"
-                  id="slider-gate"
-                  min="0"
-                  max="25"
-                  step="1"
-                  value="4"
-                />
+                <span class="knob-label">GATE</span>
+                <output class="knob-value" id="val-gate" for="slider-gate">4%</output>
+                <input class="sr-range" type="range" id="slider-gate" min="0" max="25" step="1" value="4" aria-hidden="true" tabindex="-1" />
               </div>
+            </div>
+
+            <div class="export-slot">
+              <div class="export-lcd">
+                <span class="export-lcd-label">PCM 16-BIT</span>
+                <span class="export-meta" id="export-meta">—</span>
+              </div>
+              <button type="button" class="btn-export-hw" id="btn-download" disabled>
+                <span>EXPORT WAV</span>
+              </button>
             </div>
           </section>
-        </aside>
-
-        <section class="deck-stage" aria-label="Scope, Transport, and Telemetry">
-          <div class="scope-head">
-            <span class="source-label" id="active-source-label">—</span>
-            <span class="scope-spec">4-CURVE FRAME ANALYSIS · 256 HOP</span>
-          </div>
-
-          <div class="canvas-panel">
-            <div class="canvas-wrap" id="canvas-wrap">
-              <canvas id="analysis-canvas"></canvas>
-            </div>
-          </div>
-
-          <div class="export-panel" aria-label="Playback and Export">
-            <div class="playback-group">
-              <button type="button" class="btn btn-primary" id="btn-play-synth">
-                <span>Play Synth</span>
-                <kbd class="kbd">Space</kbd>
-              </button>
-              <button type="button" class="btn" id="btn-play-orig">Play Original</button>
-              <button type="button" class="btn" id="btn-stop">Stop</button>
-            </div>
-
-            <div class="export-group">
-              <div class="export-meta" id="export-meta">—</div>
-              <button type="button" class="btn btn-export" id="btn-download" disabled>
-                Export WAV
-              </button>
-            </div>
-          </div>
-
-          <footer class="telemetry-strip" aria-label="DSP Telemetry">
-            <div class="metric">
-              <span class="metric-label">DUR</span>
-              <span class="metric-value" id="tel-duration">—</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">FRAMES</span>
-              <span class="metric-value" id="tel-frames">—</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">HOP</span>
-              <span class="metric-value" id="tel-hop">—</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">RENDER</span>
-              <span class="metric-value" id="tel-render">—</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">PITCH</span>
-              <span class="metric-value" id="tel-pitch">—</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">NOISE</span>
-              <span class="metric-value" id="tel-noise">—</span>
-            </div>
-          </footer>
-        </section>
-      </main>
+        </main>
+      </div>
     </div>
 
     <script type="module" src="./src/main.js"></script>
