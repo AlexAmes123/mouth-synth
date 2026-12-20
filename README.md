@@ -2,6 +2,8 @@
 
 Mouth Synth turns a short mouth sound recorded into your browser microphone into a clean procedural sound effect. It runs local digital signal processing in Web Audio with no machine learning models, no external dependencies, and no server, then exports the result as a 16-bit PCM WAV file.
 
+![VOX-04 Mouth Synth interface](docs/screenshot.png)
+
 ## Quick start
 
 Serve the repository over HTTP so the browser can load ES modules and `AudioWorklet`.
@@ -67,6 +69,7 @@ The pure DSP modules (`src/types.js`, `src/fft.js`, `src/analyze.js`, `src/wav.j
 - `src/main.js` wires the controls, rotary knobs, VU meter, playback, and WAV export.
 - `tests/dsp.test.mjs` runs the pure DSP and WAV unit tests.
 - `tests/browser-verify.html` runs live `OfflineAudioContext` checks in the browser.
+- `docs/screenshot.png` shows the VOX-04 hardware interface and five-track oscilloscope.
 
 ## Testing
 

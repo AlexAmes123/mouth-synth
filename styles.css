@@ -61,7 +61,7 @@ body {
 .chassis {
   position: relative;
   width: 100%;
-  max-width: 1180px;
+  max-width: 1360px;
   border-radius: 10px;
   background: linear-gradient(176deg, var(--chassis-top) 0%, var(--chassis-mid) 56%, var(--chassis-bot) 100%);
   border: 1px solid #8f8a7e;
@@ -382,7 +382,7 @@ body {
 .canvas-wrap {
   position: relative;
   width: 100%;
-  height: 392px;
+  height: 468px;
   border-radius: 4px;
   overflow: hidden;
   background: var(--scope-bg);
@@ -444,7 +444,7 @@ body {
 
 .hardware-deck {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr) 292px;
+  grid-template-columns: 340px minmax(0, 1fr) 320px;
   align-items: stretch;
 }
 
@@ -1064,7 +1064,7 @@ body {
   }
 
   .canvas-wrap {
-    height: 330px;
+    height: 360px;
   }
 
   .telemetry-strip {
