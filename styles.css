@@ -50,7 +50,6 @@ body {
   padding: 12px 14px;
 }
 
-/* Header */
 .header {
   display: flex;
   align-items: center;
@@ -118,7 +117,6 @@ body {
   background: rgba(224, 90, 90, 0.14);
 }
 
-/* Error Banner */
 .error-banner {
   display: flex;
   align-items: center;
@@ -151,7 +149,6 @@ body {
   background: rgba(224, 90, 90, 0.2);
 }
 
-/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -254,7 +251,6 @@ body {
   line-height: 1.2;
 }
 
-/* Source panel */
 .source-row {
   display: flex;
   align-items: center;
@@ -335,7 +331,6 @@ body {
   background: rgba(56, 217, 245, 0.1);
 }
 
-/* Canvas panel */
 .canvas-panel {
   padding: 8px;
 }
@@ -356,7 +351,6 @@ body {
   height: 100%;
 }
 
-/* Patches panel */
 .section-head {
   display: flex;
   align-items: center;
@@ -431,7 +425,6 @@ body {
   line-height: 1.3;
 }
 
-/* Shaping sliders */
 .sliders-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -496,7 +489,6 @@ input[type='range']::-moz-range-thumb {
   cursor: pointer;
 }
 
-/* Playback & export */
 .export-panel {
   display: flex;
   align-items: center;
@@ -521,7 +513,6 @@ input[type='range']::-moz-range-thumb {
   padding-right: 4px;
 }
 
-/* Telemetry strip */
 .telemetry-strip {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

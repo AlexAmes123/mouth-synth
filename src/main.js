@@ -255,12 +255,10 @@ function stopPlayback() {
     try {
       playSource.stop();
     } catch {
-      // Already stopped.
     }
     try {
       playSource.disconnect();
     } catch {
-      // Already disconnected.
     }
     playSource = null;
   }

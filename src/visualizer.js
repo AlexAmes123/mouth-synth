@@ -172,7 +172,6 @@ export function drawAnalysisCanvas(
     yCursor += h + trackGap;
   }
 
-  // Track backgrounds and labels
   for (let i = 0; i < trackCount; i += 1) {
     const meta = TRACK_META[i];
     const { y, h } = trackBounds[i];
@@ -184,16 +183,13 @@ export function drawAnalysisCanvas(
     ctx.fillStyle = BG_TRACK;
     ctx.fillRect(plotX, y, plotW, h);
 
-    // Accent bar on left edge of label gutter
     ctx.fillStyle = color;
     ctx.fillRect(0, y, 3, h);
 
-    // Hairline borders
     ctx.strokeStyle = BORDER_COLOR;
     ctx.lineWidth = 1;
     ctx.strokeRect(plotX + 0.5, y + 0.5, plotW - 1, h - 1);
 
-    // Label text
     ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.fillStyle = TEXT_PRIMARY;
     ctx.textBaseline = 'middle';
@@ -203,14 +199,12 @@ export function drawAnalysisCanvas(
     ctx.fillStyle = TEXT_MUTED;
     ctx.fillText(meta.unit, 10, y + h * 0.68);
 
-    // Subtle horizontal midline grid
     ctx.strokeStyle = GRID_COLOR;
     ctx.beginPath();
     ctx.moveTo(plotX, Math.round(y + h * 0.5) + 0.5);
     ctx.lineTo(plotX + plotW, Math.round(y + h * 0.5) + 0.5);
     ctx.stroke();
 
-    // Vertical time gridlines
     ctx.beginPath();
     for (let t = timeStep; t < totalDuration; t += timeStep) {
       const gx = Math.round(plotX + (t / totalDuration) * plotW) + 0.5;
@@ -220,7 +214,6 @@ export function drawAnalysisCanvas(
     ctx.stroke();
   }
 
-  // Time axis ticks
   const axisY = height - axisHeight;
   ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
   ctx.fillStyle = TEXT_MUTED;
@@ -242,7 +235,6 @@ export function drawAnalysisCanvas(
     return;
   }
 
-  // Track 1: Waveform (ghosted original + bright synth overlay)
   {
     const { y, h } = trackBounds[0];
     if (take && take.samples) {
@@ -275,7 +267,6 @@ export function drawAnalysisCanvas(
       );
     }
 
-    // Legend badge top-right
     ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
@@ -293,8 +284,7 @@ export function drawAnalysisCanvas(
       return plotX + (t / totalDuration) * plotW;
     };
 
-    // Track 2: Pitch Contour (gapped when unvoiced)
-    {
+      {
       const { y, h } = trackBounds[1];
       const pad = 6;
       const innerH = h - pad * 2;
@@ -347,8 +337,7 @@ export function drawAnalysisCanvas(
       ctx.textAlign = 'left';
     }
 
-    // Track 3: Amplitude Envelope (filled)
-    {
+      {
       const { y, h } = trackBounds[2];
       const pad = 5;
       const innerH = h - pad * 2;
@@ -387,8 +376,7 @@ export function drawAnalysisCanvas(
       ctx.textAlign = 'left';
     }
 
-    // Track 4: Spectral Centroid
-    {
+      {
       const { y, h } = trackBounds[3];
       const pad = 5;
       const innerH = h - pad * 2;
@@ -424,8 +412,7 @@ export function drawAnalysisCanvas(
       ctx.textAlign = 'left';
     }
 
-    // Track 5: Noise Ratio
-    {
+      {
       const { y, h } = trackBounds[4];
       const pad = 5;
       const innerH = h - pad * 2;
@@ -465,7 +452,6 @@ export function drawAnalysisCanvas(
     }
   }
 
-  // Real-time vertical playhead cursor
   if (Number.isFinite(playheadSec) && playheadSec >= 0 && playheadSec <= totalDuration) {
     const px = Math.round(plotX + (playheadSec / totalDuration) * plotW) + 0.5;
     ctx.strokeStyle = PLAYHEAD_COLOR;

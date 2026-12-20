@@ -66,24 +66,21 @@ export async function startMicRecording({
       try {
         captureNode.disconnect();
       } catch {
-        // Already disconnected.
-      }
+        }
       captureNode = null;
     }
     if (source) {
       try {
         source.disconnect();
       } catch {
-        // Already disconnected.
-      }
+        }
       source = null;
     }
     if (mutedSink) {
       try {
         mutedSink.disconnect();
       } catch {
-        // Already disconnected.
-      }
+        }
       mutedSink = null;
     }
     if (stream) {
@@ -94,8 +91,7 @@ export async function startMicRecording({
       try {
         await ctx.close();
       } catch {
-        // Ignore close errors.
-      }
+        }
     }
   };
 
@@ -226,8 +222,7 @@ export async function decodeAudioFile(file) {
       try {
         await ctx.close();
       } catch {
-        // Ignore close errors.
-      }
+        }
     }
   }
 }
