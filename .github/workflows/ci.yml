@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run DSP and WAV tests
+        run: node tests/dsp.test.mjs
+
+      - name: Check JavaScript module syntax
+        run: |
+          for file in src/*.js; do
+            node --check "$file"
+          done
+
+      - name: Check DOM ID contract
+        run: |
+          python3 - <<'PY'
+          import re
+          main = open('src/main.js', encoding='utf-8').read()
+          html = open('index.html', encoding='utf-8').read()
+          ids_js = set(re.findall(r"getElementById\('([^']+)'\)", main))
+          ids_html = set(re.findall(r'id="([^"]+)"', html))
+          missing = sorted(ids_js - ids_html)
+          print(f'DOM ID check: {len(ids_js)} referenced, {len(missing)} missing {missing}')
+          assert not missing, f'Missing DOM IDs: {missing}'
+          PY

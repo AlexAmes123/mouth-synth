@@ -1,0 +1,26 @@
+{
+  "name": "mouth-synth",
+  "version": "0.1.0",
+  "description": "Local Web Audio DSP synthesizer that maps mouth sounds onto procedural wood, metal, glass, retro square, and wind patches with WAV export.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlexAmes123/mouth-synth.git"
+  },
+  "homepage": "https://github.com/AlexAmes123/mouth-synth",
+  "keywords": [
+    "web-audio",
+    "dsp",
+    "synthesizer",
+    "procedural-audio",
+    "foley",
+    "wav",
+    "javascript",
+    "zero-dependencies"
+  ],
+  "scripts": {
+    "test": "node tests/dsp.test.mjs",
+    "start": "python3 -m http.server 8765 --bind 127.0.0.1"
+  }
+}
