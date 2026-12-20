@@ -1,21 +1,22 @@
 import { DSP_CONFIG } from './types.js';
 
 const TRACK_META = [
-  { key: 'waveform', label: 'WAVEFORM', unit: 'In / Synth', color: '#d98c4a' },
-  { key: 'pitch', label: 'PITCH', unit: 'Hz', color: '#38d9f5' },
-  { key: 'amplitude', label: 'ENVELOPE', unit: '0–100%', color: '#f5a623' },
-  { key: 'centroid', label: 'CENTROID', unit: 'Hz', color: '#b197fc' },
-  { key: 'noise', label: 'NOISE RATIO', unit: '0–100%', color: '#51cf66' },
+  { index: '01', key: 'waveform', label: 'WAVEFORM', unit: 'In / Synth', color: '#C97A40' },
+  { index: '02', key: 'pitch', label: 'PITCH', unit: 'Hz', color: '#7CC6FE' },
+  { index: '03', key: 'amplitude', label: 'ENVELOPE', unit: '0–100%', color: '#E4A143' },
+  { index: '04', key: 'centroid', label: 'CENTROID', unit: 'Hz', color: '#D9D5C9' },
+  { index: '05', key: 'noise', label: 'NOISE', unit: '0–100%', color: '#6FC28E' },
 ];
 
-const BG_CANVAS = '#0d0f14';
-const BG_TRACK = '#12151c';
-const BG_LABEL = '#161a23';
-const BORDER_COLOR = '#242936';
-const GRID_COLOR = 'rgba(255, 255, 255, 0.05)';
-const TEXT_PRIMARY = '#d7dce6';
-const TEXT_MUTED = '#7b8498';
-const PLAYHEAD_COLOR = '#f8f9fa';
+const BG_CANVAS = '#121210';
+const BG_TRACK = '#171614';
+const BG_LABEL = '#141311';
+const BORDER_COLOR = '#262420';
+const GRID_COLOR = 'rgba(246, 244, 238, 0.055)';
+const TEXT_INDEX = '#68645B';
+const TEXT_PRIMARY = '#E8E5DD';
+const TEXT_MUTED = '#858075';
+const PLAYHEAD_COLOR = '#E85630';
 
 function hexToRgba(hex, alpha) {
   if (typeof hex !== 'string' || !hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) {
@@ -116,7 +117,7 @@ export function drawAnalysisCanvas(
     take = null,
     curves = null,
     renderedBuffer = null,
-    activeAccent = '#d98c4a',
+    activeAccent = '#C97A40',
     playheadSec = -1,
     totalDurationSec = 0,
   } = {}
@@ -190,14 +191,18 @@ export function drawAnalysisCanvas(
     ctx.lineWidth = 1;
     ctx.strokeRect(plotX + 0.5, y + 0.5, plotW - 1, h - 1);
 
+    ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    ctx.fillStyle = TEXT_INDEX;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(meta.index, 10, y + h * 0.28);
+
     ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.fillStyle = TEXT_PRIMARY;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(meta.label, 10, y + h * 0.42);
+    ctx.fillText(meta.label, 10, y + h * 0.52);
 
     ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.fillStyle = TEXT_MUTED;
-    ctx.fillText(meta.unit, 10, y + h * 0.68);
+    ctx.fillText(meta.unit, 10, y + h * 0.74);
 
     ctx.strokeStyle = GRID_COLOR;
     ctx.beginPath();
@@ -247,8 +252,8 @@ export function drawAnalysisCanvas(
         plotW,
         h,
         totalDuration,
-        'rgba(180, 192, 214, 0.36)',
-        'rgba(180, 192, 214, 0.10)'
+        'rgba(232, 229, 221, 0.28)',
+        'rgba(232, 229, 221, 0.07)'
       );
     }
     if (renderedBuffer && typeof renderedBuffer.getChannelData === 'function') {
@@ -270,7 +275,7 @@ export function drawAnalysisCanvas(
     ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(180, 192, 214, 0.65)';
+    ctx.fillStyle = 'rgba(232, 229, 221, 0.58)';
     ctx.fillText('ORIG', plotX + plotW - 48, y + 5);
     ctx.fillStyle = activeAccent;
     ctx.fillText('SYNTH', plotX + plotW - 6, y + 5);
@@ -302,9 +307,10 @@ export function drawAnalysisCanvas(
       const logLo = Math.log(loHz);
       const logSpan = Math.log(hiHz) - logLo;
 
-      ctx.strokeStyle = '#38d9f5';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#7CC6FE';
+      ctx.lineWidth = 1.75;
       ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.beginPath();
       let drawing = false;
       for (let i = 0; i < frameCount; i += 1) {
@@ -352,7 +358,7 @@ export function drawAnalysisCanvas(
       }
       ctx.lineTo(xForFrame(frameCount - 1), baseY);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(245, 166, 35, 0.22)';
+      ctx.fillStyle = 'rgba(228, 161, 67, 0.16)';
       ctx.fill();
 
       ctx.beginPath();
@@ -362,8 +368,8 @@ export function drawAnalysisCanvas(
         if (i === 0) ctx.moveTo(x, py);
         else ctx.lineTo(x, py);
       }
-      ctx.strokeStyle = '#f5a623';
-      ctx.lineWidth = 1.75;
+      ctx.strokeStyle = '#E4A143';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
@@ -398,8 +404,8 @@ export function drawAnalysisCanvas(
           ctx.lineTo(x, py);
         }
       }
-      ctx.strokeStyle = '#b197fc';
-      ctx.lineWidth = 1.75;
+      ctx.strokeStyle = '#D9D5C9';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
@@ -427,7 +433,7 @@ export function drawAnalysisCanvas(
       }
       ctx.lineTo(xForFrame(frameCount - 1), baseY);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(81, 207, 102, 0.16)';
+      ctx.fillStyle = 'rgba(111, 194, 142, 0.13)';
       ctx.fill();
 
       ctx.beginPath();
@@ -437,8 +443,8 @@ export function drawAnalysisCanvas(
         if (i === 0) ctx.moveTo(x, py);
         else ctx.lineTo(x, py);
       }
-      ctx.strokeStyle = '#51cf66';
-      ctx.lineWidth = 1.75;
+      ctx.strokeStyle = '#6FC28E';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.font = '500 9px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';

@@ -152,8 +152,8 @@ function renderUI() {
   }
 
   el.activeSourceLabel.textContent = state.take
-    ? `Source: ${state.take.sourceLabel} (${state.take.durationSec.toFixed(2)}s)`
-    : 'Source: —';
+    ? `${state.take.sourceLabel} · ${state.take.durationSec.toFixed(2)}s`
+    : '—';
 
   el.valPitch.textContent = formatPitchShift(state.params.pitchShiftSemitones);
   el.valTail.textContent = `${Math.round(state.params.tailSeconds * 1000)} ms`;
@@ -171,8 +171,8 @@ function renderUI() {
   if (hasAudio) {
     const kb = (state.wavBytes.byteLength / 1024).toFixed(1);
     const dur = state.renderedBuffer.duration.toFixed(2);
-    const sr = state.renderedBuffer.sampleRate;
-    el.exportMeta.textContent = `${kb} KB · ${dur}s · ${sr} Hz`;
+    const khz = (state.renderedBuffer.sampleRate / 1000).toFixed(1);
+    el.exportMeta.textContent = `${kb} KB · ${dur}s · ${khz} kHz`;
   } else {
     el.exportMeta.textContent = '—';
   }
@@ -211,7 +211,7 @@ function buildStaticControls() {
     sampleButtons.set(sample.id, btn);
   }
 
-  for (const patch of PATCH_REGISTRY) {
+  PATCH_REGISTRY.forEach((patch, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'patch-pad';
@@ -220,8 +220,9 @@ function buildStaticControls() {
     const head = document.createElement('div');
     head.className = 'patch-pad-head';
 
-    const dot = document.createElement('span');
-    dot.className = 'patch-dot';
+    const indexEl = document.createElement('span');
+    indexEl.className = 'patch-index';
+    indexEl.textContent = String(idx + 1).padStart(2, '0');
 
     const name = document.createElement('span');
     name.className = 'patch-name';
@@ -231,7 +232,7 @@ function buildStaticControls() {
     summary.className = 'patch-summary';
     summary.textContent = patch.summary;
 
-    head.appendChild(dot);
+    head.appendChild(indexEl);
     head.appendChild(name);
     btn.appendChild(head);
     btn.appendChild(summary);
@@ -242,7 +243,7 @@ function buildStaticControls() {
 
     el.patchesGrid.appendChild(btn);
     patchButtons.set(patch.id, btn);
-  }
+  });
 }
 
 function stopPlayback() {
